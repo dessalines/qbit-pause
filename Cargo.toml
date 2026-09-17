@@ -1,0 +1,11 @@
+[package]
+name = "qbit-pause"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { version = "4.6.7", features = ["derive"] }
+qbit-rs = "0.6.0"
+tokio = { version = "1", features = ["full"] }
+anyhow = "1.0"
+url = "2.5.8"
