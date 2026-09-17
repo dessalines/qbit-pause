@@ -4,7 +4,7 @@ Pausing popular torrents isn't something that qBittorrent handles well. This lib
 
 They are stopped if they are:
 
-- Popular (IE have a lot of total seeds)
+- Popular (IE have a lot of total seeds), and
 - You've given back more than what you've taken (IE a seed ratio >= 1)
 
 ## Requirements
