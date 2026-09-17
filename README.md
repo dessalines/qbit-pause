@@ -5,20 +5,18 @@ Pausing popular torrents isn't something that qBittorrent handles well. This lib
 They are stopped if they are:
 
 - Popular (IE have a lot of total seeds)
-- You've given back more than what you've taken (IE a seed ratio > 1)
-
-This library
+- You've given back more than what you've taken (IE a seed ratio >= 1)
 
 ## Requirements
 
 - Rust
 - A qBittorrent server.
 - An API key generated through the web UI.
-- A crontab where this script can be periodically run.
+- A crontab where this can be periodically run.
 
 ## Usage
 
-This will pause torrents with a ratio >= 2, and more than 10 total seeds.
+This will pause torrents with a ratio >= 2, and >= 10 total seeds.
 
 ```sh
 cargo run -- \

@@ -18,11 +18,11 @@ struct Args {
     #[arg(short, long)]
     api_key: String,
 
-    /// Pause torrents above this seeding ratio.
+    /// Pause torrents with >= this seeding ratio.
     #[arg(short, long)]
     ratio: f64,
 
-    /// Pause torrents that have more than this number of total seeds.
+    /// Pause torrents with >= number of total seeds.
     #[arg(short, long)]
     total_seeds: i64,
 }
@@ -65,7 +65,7 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-/// Filter those that have > X share ratio.
+/// Filter those that have >= X share ratio.
 fn over_x_ratio(torrents: Vec<Torrent>, ratio: f64) -> Vec<Torrent> {
     torrents
         .into_iter()
@@ -73,7 +73,7 @@ fn over_x_ratio(torrents: Vec<Torrent>, ratio: f64) -> Vec<Torrent> {
         .collect()
 }
 
-/// Now filter by those that have at least X seeders.
+/// Now filter by those that >= X seeders.
 async fn over_x_seeds(
     torrents: Vec<Torrent>,
     total_seeds: i64,
@@ -83,7 +83,7 @@ async fn over_x_seeds(
     for t in &torrents {
         if let Some(hash) = &t.hash {
             let props = api.get_torrent_properties(hash).await?;
-            if props.seeds_total > Some(total_seeds) {
+            if props.seeds_total >= Some(total_seeds) {
                 println!("{}", t.name.clone().unwrap_or("".to_string()));
                 over_x_seeds.push(t.clone());
             }
