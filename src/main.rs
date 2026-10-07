@@ -1,97 +1,98 @@
 use anyhow::Result;
 use clap::Parser;
 use qbit_rs::{
-    Qbit,
-    model::{GetTorrentListArg, Torrent},
+  Qbit,
+  model::{GetTorrentListArg, Torrent},
 };
 use url::Url;
 
-/// A program to pause torrents that are both above a certain seeding ratio, and have more than a certain number of seeders.
+/// A program to pause torrents that are both above a certain seeding ratio, and have more than a
+/// certain number of seeders.
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 struct Args {
-    /// The url / endpoint of your site.
-    #[arg(short, long)]
-    endpoint: String,
+  /// The url / endpoint of your site.
+  #[arg(short, long)]
+  endpoint: String,
 
-    /// The API_KEY from your web UI.
-    #[arg(short, long)]
-    api_key: String,
+  /// The API_KEY from your web UI.
+  #[arg(short, long)]
+  api_key: String,
 
-    /// Pause torrents with >= this seeding ratio.
-    #[arg(short, long)]
-    ratio: f64,
+  /// Pause torrents with >= this seeding ratio.
+  #[arg(short, long)]
+  ratio: f64,
 
-    /// Pause torrents with >= number of total seeds.
-    #[arg(short, long)]
-    total_seeds: i64,
+  /// Pause torrents with >= number of total seeds.
+  #[arg(short, long)]
+  total_seeds: i64,
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let args = Args::parse();
+  let args = Args::parse();
 
-    let Args {
-        api_key,
-        ratio,
-        total_seeds,
-        endpoint,
-    } = args;
+  let Args {
+    api_key,
+    ratio,
+    total_seeds,
+    endpoint,
+  } = args;
 
-    let endpoint_url = Url::parse(&endpoint)?;
+  let endpoint_url = Url::parse(&endpoint)?;
 
-    let api = Qbit::builder()
-        .endpoint(endpoint_url)
-        .api_key(api_key)
-        .build();
+  let api = Qbit::builder()
+    .endpoint(endpoint_url)
+    .api_key(api_key)
+    .build();
 
-    // List all torrents
-    let torrents = api
-        .get_torrent_list(GetTorrentListArg::builder().build())
-        .await?;
+  // List all torrents
+  let torrents = api
+    .get_torrent_list(GetTorrentListArg::builder().build())
+    .await?;
 
-    // First, start all torrents (so that ones that go below these thresholds get resumed)
-    api.start_torrents(hashes(&torrents)).await?;
-    println!("Starting: {} torrents", torrents.len());
+  // First, start / resume all torrents (so that ones that go below these thresholds get resumed)
+  api.start_torrents(hashes(&torrents)).await?;
+  println!("Starting: {} torrents", torrents.len());
 
-    // The filters
-    let over_ratio = over_x_ratio(torrents, ratio);
-    let over_seeds = over_x_seeds(over_ratio, total_seeds, &api).await?;
+  // The filters
+  let over_ratio = over_x_ratio(torrents, ratio);
+  let over_seeds = over_x_seeds(over_ratio, total_seeds, &api).await?;
 
-    // Now stop them
-    api.stop_torrents(hashes(&over_seeds)).await?;
-    println!("Stopping: {} torrents", over_seeds.len());
+  // Now stop them
+  api.stop_torrents(hashes(&over_seeds)).await?;
+  println!("Stopping: {} torrents", over_seeds.len());
 
-    Ok(())
+  Ok(())
 }
 
 /// Filter those that have >= X share ratio.
 fn over_x_ratio(torrents: Vec<Torrent>, ratio: f64) -> Vec<Torrent> {
-    torrents
-        .into_iter()
-        .filter(|t| t.ratio.ge(&Some(ratio)))
-        .collect()
+  torrents
+    .into_iter()
+    .filter(|t| t.ratio.ge(&Some(ratio)))
+    .collect()
 }
 
 /// Now filter by those that >= X seeders.
 async fn over_x_seeds(
-    torrents: Vec<Torrent>,
-    total_seeds: i64,
-    api: &Qbit,
+  torrents: Vec<Torrent>,
+  total_seeds: i64,
+  api: &Qbit,
 ) -> Result<Vec<Torrent>> {
-    let mut over_x_seeds = Vec::new();
-    for t in &torrents {
-        if let Some(hash) = &t.hash {
-            let props = api.get_torrent_properties(hash).await?;
-            if props.seeds_total >= Some(total_seeds) {
-                println!("{}", t.name.clone().unwrap_or("".to_string()));
-                over_x_seeds.push(t.clone());
-            }
-        }
+  let mut over_x_seeds = Vec::new();
+  for t in &torrents {
+    if let Some(hash) = &t.hash {
+      let props = api.get_torrent_properties(hash).await?;
+      if props.seeds_total >= Some(total_seeds) {
+        println!("{}", t.name.clone().unwrap_or("".to_string()));
+        over_x_seeds.push(t.clone());
+      }
     }
-    Ok(over_x_seeds)
+  }
+  Ok(over_x_seeds)
 }
 
 fn hashes(torrents: &[Torrent]) -> Vec<String> {
-    torrents.iter().filter_map(|t| t.hash.clone()).collect()
+  torrents.iter().filter_map(|t| t.hash.clone()).collect()
 }
