@@ -4,6 +4,8 @@ use qbit_rs::{
   Qbit,
   model::{GetTorrentListArg, Torrent},
 };
+use std::time::Duration;
+use tokio::time::sleep;
 use url::Url;
 
 /// A program to pause torrents that are both above a certain seeding ratio, and have more than a
@@ -54,6 +56,10 @@ async fn main() -> Result<()> {
   // First, start / resume all torrents (so that ones that go below these thresholds get resumed)
   api.start_torrents(hashes(&torrents)).await?;
   println!("Starting: {} torrents", torrents.len());
+
+  // Sleep 30 seconds, so that they have enough time to fetch seeder counts
+  sleep(Duration::from_secs(30)).await;
+  println!("Waiting 30s for seeder counts to update...");
 
   // The filters
   let over_ratio = over_x_ratio(torrents, ratio);
