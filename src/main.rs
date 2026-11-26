@@ -2,7 +2,7 @@ use anyhow::Result;
 use clap::Parser;
 use qbit_rs::{
   Qbit,
-  model::{GetTorrentListArg, Torrent},
+  model::{GetTorrentListArg, Torrent, TorrentProperty},
 };
 use std::time::Duration;
 use tokio::time::sleep;
@@ -58,8 +58,8 @@ async fn main() -> Result<()> {
   println!("Starting: {} torrents", torrents.len());
 
   // Sleep 30 seconds, so that they have enough time to fetch seeder counts
-  sleep(Duration::from_secs(30)).await;
   println!("Waiting 30s for seeder counts to update...");
+  sleep(Duration::from_secs(30)).await;
 
   // The filters
   let over_ratio = over_x_ratio(torrents, ratio);
@@ -86,17 +86,40 @@ async fn over_x_seeds(
   total_seeds: i64,
   api: &Qbit,
 ) -> Result<Vec<Torrent>> {
+  struct TorrentAndProps {
+    torrent: Torrent,
+    props: TorrentProperty,
+  }
+
   let mut over_x_seeds = Vec::new();
   for t in &torrents {
     if let Some(hash) = &t.hash {
       let props = api.get_torrent_properties(hash).await?;
       if props.seeds_total >= Some(total_seeds) {
-        println!("{}", t.name.clone().unwrap_or("".to_string()));
-        over_x_seeds.push(t.clone());
+        over_x_seeds.push(TorrentAndProps {
+          torrent: t.clone(),
+          props,
+        });
       }
     }
   }
-  Ok(over_x_seeds)
+
+  // Sort them, and print a line
+  over_x_seeds.sort_by_key(|t| t.props.seeds_total);
+  let over_x_seeds_torrents = over_x_seeds
+    .into_iter()
+    .map(|t| {
+      println!(
+        "{} seeds | {}",
+        t.props.seeds_total.unwrap_or(0),
+        t.torrent.name.clone().unwrap_or("".to_string())
+      );
+
+      t.torrent
+    })
+    .collect();
+
+  Ok(over_x_seeds_torrents)
 }
 
 fn hashes(torrents: &[Torrent]) -> Vec<String> {
